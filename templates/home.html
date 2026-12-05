@@ -1,0 +1,271 @@
+{% extends "layout.html" %}
+{% block title %}Home{% endblock %}
+
+{% block extra_head %}
+    {{ super() }}
+    <script>
+        // Apply the saved theme before the browser draws the page.
+        let theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+
+        try {
+            const saved = localStorage.getItem("expense-theme");
+            if (saved === "light" || saved === "dark") theme = saved;
+        } catch {}
+
+        document.documentElement.dataset.theme = theme;
+    </script>
+
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f6f5ef;
+            --card: #fffefa;
+            --ink: #182d28;
+            --muted: #526760;
+            --line: #ccd7cf;
+            --accent: #12634b;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #121c19;
+            --card: #1c2925;
+            --ink: #e5efe9;
+            --muted: #aec2b9;
+            --line: #3b5047;
+            --accent: #8bd8b6;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--ink);
+        }
+
+        main.container {
+            width: min(100% - 2rem, 72rem);
+        }
+
+        .home {
+            display: grid;
+            grid-template-columns: 11rem minmax(0, 1fr);
+            gap: 2rem;
+        }
+
+        .sidebar {
+            border-right: 1px solid var(--line);
+            padding-right: 1rem;
+        }
+
+        .sidebar nav {
+            display: grid;
+            gap: .3rem;
+        }
+
+        .home a {
+            color: var(--accent);
+        }
+
+        .sidebar a {
+            padding: .45rem 0;
+            text-underline-offset: .2em;
+        }
+
+        .home button {
+            font: inherit;
+        }
+
+        #theme-toggle {
+            margin-top: 1rem;
+            padding: .4rem .8rem;
+            cursor: pointer;
+            background: var(--card);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            border-radius: .5rem;
+        }
+
+        .home section {
+            margin-bottom: 1rem;
+            scroll-margin-top: 1rem;
+        }
+
+        .home h1, .home h2, .home p {
+            margin: 0;
+        }
+
+        .home h1 {
+            font-size: clamp(1.8rem, 4vw, 3rem);
+            line-height: 1.15;
+        }
+
+        .home h2 {
+            font-size: 1.1rem;
+        }
+
+        .home .intro {
+            padding-block: 1rem 1.5rem;
+        }
+
+        .intro p, .account-bar p {
+            color: var(--muted);
+            margin-top: .4rem;
+        }
+
+        .panel {
+            padding: 1rem 1.25rem;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: .8rem;
+        }
+
+        .account-bar, .actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .6rem;
+        }
+
+        .account-bar {
+            justify-content: space-between;
+        }
+
+        .actions button {
+            padding: .4rem .7rem;
+            border-radius: .4rem;
+            border: 1px solid var(--line);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        .home table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: .7rem;
+        }
+
+        .home th, .home td {
+            padding: .65rem .4rem;
+            text-align: left;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .home th {
+            color: var(--muted);
+            font-size: .85rem;
+        }
+
+        .home .money {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (max-width: 640px) {
+            .home {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .sidebar {
+                border: 0;
+                border-bottom: 1px solid var(--line);
+                padding: 0 0 1rem;
+            }
+
+            .sidebar nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 1rem;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="home">
+    <aside class="sidebar">
+        <nav aria-label="Dashboard sections">
+            <a href="#overview">Overview</a>
+            <a href="#account">Account</a>
+            <a href="#recent">Recent expenses</a>
+        </nav>
+
+        <button id="theme-toggle" type="button" aria-pressed="false">
+            Dark mode
+        </button>
+    </aside>
+
+    <div>
+        <section class="intro" id="overview">
+            <h1>Spending overview</h1>
+            <p>Your latest expenses at a glance.</p>
+        </section>
+
+        <section class="panel account-bar" id="account">
+            <div>
+                <h2>Your account</h2>
+                <p>Sign-in and registration are coming soon.</p>
+            </div>
+
+            <div class="actions">
+                <button type="button" disabled>Sign in</button>
+                <button type="button" disabled>Create account</button>
+            </div>
+        </section>
+
+        <section class="panel" id="recent">
+            <h2>Recent expenses</h2>
+
+            {% if expenses %}
+                <div class="table-wrap">
+                    <table aria-label="Five most recent expenses">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Category</th>
+                                <th scope="col">Note</th>
+                                <th scope="col" class="money">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for expense in (expenses | sort(attribute="date", reverse=true))[:5] %}
+                                <tr>
+                                    <td>{{ expense.date }}</td>
+                                    <td>{{ expense.category | title }}</td>
+                                    <td>{{ expense.note or "—" }}</td>
+                                    <td class="money">₹{{ "%.2f" | format(expense.amount_paise / 100) }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>No expenses to show yet.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    {{ super() }}
+    <script>
+        const toggle = document.getElementById("theme-toggle");
+        const root = document.documentElement;
+        toggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+
+        toggle.addEventListener("click", () => {
+            const dark = root.dataset.theme !== "dark";
+            root.dataset.theme = dark ? "dark" : "light";
+            toggle.setAttribute("aria-pressed", String(dark));
+
+            try {
+                localStorage.setItem("expense-theme", root.dataset.theme);
+            } catch {}
+        });
+    </script>
+{% endblock %}
