@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block title %}Expense #{{ expense.id }}{% endblock %}
+
+{% block content %}
+    <p><a href="{{ url_for('home') }}#recent">← All expenses</a></p>
+
+    <article class="panel">
+        <h1>{{ expense.note or ("Expense #" ~ expense.id) }}</h1>
+
+        <dl>
+            <dt>Amount</dt>
+            <dd>₹{{ "%.2f" | format(expense.amount_paise / 100) }}</dd>
+
+            <dt>Category</dt>
+            <dd>{{ expense.category | title }}</dd>
+
+            <dt>Date</dt>
+            <dd>{{ expense.date }}</dd>
+
+            <dt>Expense ID</dt>
+            <dd>{{ expense.id }}</dd>
+        </dl>
+    </article>
+{% endblock %}

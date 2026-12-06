@@ -1,59 +1,165 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Home{% endblock %} | Expense Tracker</title>
 
+    <script>
+        // Apply the theme before the page appears.
+        (() => {
+            let theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark" : "light";
+
+            try {
+                const saved = localStorage.getItem("expense-theme");
+                if (saved === "light" || saved === "dark") theme = saved;
+            } catch {}
+
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+
     <style>
+        :root {
+            color-scheme: light;
+            --bg: #f6f5ef;
+            --card: #fffefa;
+            --text: #182d28;
+            --muted: #526760;
+            --line: #ccd7cf;
+            --link: #12634b;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #121c19;
+            --card: #1c2925;
+            --text: #e5efe9;
+            --muted: #aec2b9;
+            --line: #3b5047;
+            --link: #8bd8b6;
+        }
+
         * { box-sizing: border-box; }
 
         body {
             margin: 0;
+            background: var(--bg);
+            color: var(--text);
             font-family: system-ui, sans-serif;
             line-height: 1.6;
-            color: #1e293b;
-            background: #f8fafc;
         }
 
+        a { color: var(--link); text-underline-offset: 0.2em; }
+        button { font: inherit; padding: 0.35rem 0.75rem; }
+        h1, h2 { line-height: 1.2; }
+        h1 { margin-top: 0; }
+        h2 { font-size: 1.2rem; }
+        .muted { color: var(--muted); }
+
         .container {
-            width: min(100% - 2rem, 60rem);
+            width: min(72rem, calc(100% - 2rem));
             margin-inline: auto;
         }
 
         .site-header {
+            padding: 1rem 0;
             background: #164e43;
             color: white;
         }
 
-        .header-inner {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 1rem;
-            padding-block: 1rem;
+        .brand { color: inherit; font-weight: 700; text-decoration: none; }
+
+        .shell {
+            display: grid;
+            grid-template-columns: 11rem minmax(0, 1fr);
+            gap: 2rem;
+            padding-block: 2rem;
         }
 
-        .site-header a { color: inherit; }
-        main { padding-block: 2rem; }
+        .sidebar {
+            border-right: 1px solid var(--line);
+            padding-right: 1rem;
+        }
+
+        .sidebar nav { display: grid; gap: 0.7rem; }
+        #theme-toggle { margin-top: 1.25rem; cursor: pointer; }
+
+        .panel {
+            margin-bottom: 1rem;
+            padding: 1.25rem;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 0.75rem;
+        }
+
+        .panel > :first-child { margin-top: 0; }
+        .panel > :last-child { margin-bottom: 0; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+
+        th, td {
+            padding: 0.65rem;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+        }
+
+        .money { text-align: right; white-space: nowrap; }
+        dt { color: var(--muted); }
+        dd { margin: 0 0 0.75rem; }
+
+        @media (max-width: 640px) {
+            .shell { grid-template-columns: 1fr; gap: 1rem; }
+            .sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+            .sidebar nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+        }
     </style>
 
     {% block extra_head %}{% endblock %}
 </head>
 <body>
     <header class="site-header">
-        <div class="container header-inner">
-            <strong>Expense Tracker</strong>
-            <nav aria-label="Main navigation">
-                <a href="/docs">API docs</a>
-            </nav>
+        <div class="container">
+            <a class="brand" href="{{ url_for('home') }}">Expense Tracker</a>
         </div>
     </header>
 
-    <main class="container">
-        {% block content %}{% endblock %}
-    </main>
+    <div class="container shell">
+        <aside class="sidebar">
+            <nav aria-label="Main navigation">
+                <a href="{{ url_for('home') }}">Overview</a>
+                <a href="{{ url_for('home') }}#recent">Recent expenses</a>
+                <a href="{{ url_for('home') }}#account">Account</a>
+                <a href="{{ url_for('swagger_ui_html') }}">API docs</a>
+            </nav>
+            <button id="theme-toggle" type="button" aria-pressed="false">
+                Dark mode
+            </button>
+        </aside>
+
+        <main>
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        const toggle = document.getElementById("theme-toggle");
+        const root = document.documentElement;
+
+        toggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+
+        toggle.addEventListener("click", () => {
+            const dark = root.dataset.theme !== "dark";
+            root.dataset.theme = dark ? "dark" : "light";
+            toggle.setAttribute("aria-pressed", String(dark));
+
+            try {
+                localStorage.setItem("expense-theme", root.dataset.theme);
+            } catch {}
+        });
+    </script>
 
     {% block scripts %}{% endblock %}
 </body>
