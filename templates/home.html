@@ -1,5 +1,4 @@
 {% extends "layout.html" %}
-
 {% block title %}Home{% endblock %}
 
 {% block content %}
@@ -7,36 +6,43 @@
 
     <section id="recent" class="panel">
         <h2>Recent expenses</h2>
-
         {% if expenses %}
             <div class="table-wrap">
                 <table>
                     <thead>
                         <tr>
                             <th scope="col">Expense</th>
+                            <th scope="col">Owner</th>
                             <th scope="col">Date</th>
                             <th scope="col">Category</th>
                             <th scope="col" class="money">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for expense in expenses | sort(attribute="date", reverse=true) %}
+                        {% for expense in expenses %}
                             <tr>
                                 <td>
                                     <a href="{{ url_for('expense_page', expense_id=expense.id) }}">
                                         {{ expense.note or ("Expense #" ~ expense.id) }}
                                     </a>
                                 </td>
-                                <td>{{ expense.date }}</td>
+                                <td>
+                                    <a href="{{ url_for('user_expenses_page', user_id=expense.user_id) }}">
+                                        {{ expense.author.username }}
+                                    </a>
+                                </td>
+                                <td>{{ expense.date.strftime("%Y-%m-%d") }}</td>
                                 <td>{{ expense.category | title }}</td>
-                                <td class="money">₹{{ "%.2f" | format(expense.amount_paise / 100) }}</td>
+                                <td class="money">₹{{ expense.amount // 100 }}.{{ "%02d" | format(expense.amount % 100) }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         {% else %}
-            <p>No expenses to show yet.</p>
+            <p>No expenses yet. Create a user and add their first expense in
+                <a href="{{ url_for('swagger_ui_html') }}">API docs</a>.
+            </p>
         {% endif %}
     </section>
 

@@ -1,111 +1,171 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi import Path as PathParam
-from fastapi.exception_handlers import (http_exception_handler, request_validation_exception_handler)
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from database import Base, engine, get_db
+from models import Expense, User
+from schemas import ExpenseCreate, ExpenseResponse, UserCreate, UserResponse
+
+
+# Importing User and Expense above registers both tables with Base.
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Expense Tracker")
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
-BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+DbSession = Annotated[Session, Depends(get_db)]
+PositiveId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
 
-# Store money as whole paise. For example, 15000 paise is ₹150.00.
-expenses = [
-    {
-        "id": 1,
-        "amount_paise": 15000,
-        "category": "food",
-        "date": "2026-11-01",
-        "note": "Lunch",
-    },
-    {
-        "id": 2,
-        "amount_paise": 6000,
-        "category": "transport",
-        "date": "2026-11-02",
-        "note": "Bus fare",
-    },
-    {
-        "id": 3,
-        "amount_paise": 85000,
-        "category": "groceries",
-        "date": "2026-11-05",
-        "note": "Weekly groceries",
-    },
-    {
-        "id": 4,
-        "amount_paise": 25000,
-        "category": "food",
-        "date": "2026-11-08",
-        "note": "Dinner",
-    },
-    {
-        "id": 5,
-        "amount_paise": 39900,
-        "category": "entertainment",
-        "date": "2026-10-20",
-        "note": "Streaming subscription",
-    },
-]
 
-# Both detail routes use the same rule: the ID must be a positive integer.
-ExpenseId = Annotated[int, PathParam(gt=0)]
+# Database lookups
 
-def find_expense(expense_id: int):
-    for expense in expenses:
-        if expense["id"] == expense_id:
-            return expense
+def find_user(db: Session, user_id: int) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
-    raise HTTPException(
-        status_code=404,
-        detail=f"Expense {expense_id} was not found.",
+
+def find_expense(db: Session, expense_id: int) -> Expense:
+    expense = db.get(Expense, expense_id, options=[joinedload(Expense.author)])
+    if expense is None:
+        raise HTTPException(status_code=404, detail="Expense not found")
+    return expense
+
+
+def fetch_expenses(db: Session, user_id: int | None = None):
+    # Load the owner with each expense so displaying names takes one query.
+    statement = select(Expense).options(joinedload(Expense.author))
+
+    if user_id is not None:
+        statement = statement.where(Expense.user_id == user_id)
+
+    statement = statement.order_by(Expense.date.desc(), Expense.id.desc())
+    return db.scalars(statement).all()
+
+
+# User API
+
+@app.post("/api/users", response_model=UserResponse, status_code=201)
+def create_user(data: UserCreate, db: DbSession):
+    if db.scalar(select(User.id).where(User.username == data.username)) is not None:
+        raise HTTPException(status_code=400, detail="Username already exists")
+
+    if db.scalar(select(User.id).where(User.email == data.email)) is not None:
+        raise HTTPException(status_code=400, detail="Email already exists")
+
+    user = User(username=data.username, email=data.email)
+    db.add(user)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        # Also handles two requests trying to create the same user at once.
+        db.rollback()
+        raise HTTPException(
+            status_code=400, detail="Username or email already exists"
+        ) from None
+
+    db.refresh(user)
+    return user
+
+
+@app.get("/api/users/{user_id}", response_model=UserResponse)
+def get_user(user_id: PositiveId, db: DbSession):
+    return find_user(db, user_id)
+
+
+@app.get("/api/users/{user_id}/expenses", response_model=list[ExpenseResponse])
+def get_user_expenses(user_id: PositiveId, db: DbSession):
+    find_user(db, user_id)
+    return fetch_expenses(db, user_id=user_id)
+
+
+# Expense API
+
+@app.post("/api/expenses", response_model=ExpenseResponse, status_code=201)
+def create_expense(data: ExpenseCreate, db: DbSession):
+    if data.user_id > 2**63 - 1:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    owner = find_user(db, data.user_id)
+    expense = Expense(
+        amount=data.amount,
+        category=data.category,
+        note=data.note,
+        author=owner,
     )
 
-# JSON routes
-@app.get("/expenses", include_in_schema=False)
-@app.get("/api/expenses")
-def list_expenses():
-    return expenses
+    db.add(expense)
+    db.commit()
+    db.refresh(expense)
+    return expense
 
-@app.get("/expenses/{expense_id}", include_in_schema=False)
-@app.get("/api/expenses/{expense_id}")
-def get_expense(expense_id: ExpenseId):
-    return find_expense(expense_id)
 
-# HTML routes
-@app.get("/", response_class=HTMLResponse)
-def home(request: Request):
+@app.get("/expenses", response_model=list[ExpenseResponse], include_in_schema=False)
+@app.get("/api/expenses", response_model=list[ExpenseResponse])
+def list_expenses(db: DbSession):
+    return fetch_expenses(db)
+
+
+@app.get("/expenses/{expense_id}", response_model=ExpenseResponse, include_in_schema=False)
+@app.get("/api/expenses/{expense_id}", response_model=ExpenseResponse)
+def get_expense(expense_id: PositiveId, db: DbSession):
+    return find_expense(db, expense_id)
+
+
+# HTML pages
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home(request: Request, db: DbSession):
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"expenses": expenses},
+        context={"expenses": fetch_expenses(db)},
     )
 
-@app.get("/view/expenses/{expense_id}", response_class=HTMLResponse)
-def expense_page(request: Request, expense_id: ExpenseId):
-    expense = find_expense(expense_id)
 
+@app.get("/view/expenses/{expense_id}", response_class=HTMLResponse, include_in_schema=False)
+def expense_page(request: Request, expense_id: PositiveId, db: DbSession):
     return templates.TemplateResponse(
         request=request,
         name="expense.html",
-        context={"expense": expense},
+        context={"expense": find_expense(db, expense_id)},
     )
 
+
+@app.get("/users/{user_id}/expenses", response_class=HTMLResponse, include_in_schema=False)
+def user_expenses_page(request: Request, user_id: PositiveId, db: DbSession):
+    user = find_user(db, user_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="user_expenses.html",
+        context={"user": user, "expenses": fetch_expenses(db, user_id=user.id)},
+    )
+
+
 # Error handling
+
 def is_api_request(request: Request) -> bool:
-    # /expenses is the original JSON route; /api is the new API prefix.
     first_segment = request.url.path.strip("/").split("/", 1)[0]
     return first_segment in {"api", "expenses"}
 
+
 @app.exception_handler(StarletteHTTPException)
 async def handle_http_error(request: Request, exc: StarletteHTTPException):
-    # This also catches a 404 when the URL itself doesn't exist.
     if is_api_request(request):
         return await http_exception_handler(request, exc)
 
@@ -117,6 +177,7 @@ async def handle_http_error(request: Request, exc: StarletteHTTPException):
         headers=exc.headers,
     )
 
+
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(request: Request, exc: RequestValidationError):
     if is_api_request(request):
@@ -125,9 +186,6 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return templates.TemplateResponse(
         request=request,
         name="error.html",
-        context={
-            "status_code": 422,
-            "message": "The expense ID must be a whole number greater than zero.",
-        },
+        context={"status_code": 422, "message": "Enter a valid positive integer ID."},
         status_code=422,
     )

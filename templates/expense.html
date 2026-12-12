@@ -1,5 +1,4 @@
 {% extends "layout.html" %}
-
 {% block title %}Expense #{{ expense.id }}{% endblock %}
 
 {% block content %}
@@ -7,16 +6,22 @@
 
     <article class="panel">
         <h1>{{ expense.note or ("Expense #" ~ expense.id) }}</h1>
-
         <dl>
             <dt>Amount</dt>
-            <dd>₹{{ "%.2f" | format(expense.amount_paise / 100) }}</dd>
+            <dd>₹{{ expense.amount // 100 }}.{{ "%02d" | format(expense.amount % 100) }}</dd>
 
             <dt>Category</dt>
             <dd>{{ expense.category | title }}</dd>
 
             <dt>Date</dt>
-            <dd>{{ expense.date }}</dd>
+            <dd>{{ expense.date.strftime("%Y-%m-%d") }}</dd>
+
+            <dt>Owner</dt>
+            <dd>
+                <a href="{{ url_for('user_expenses_page', user_id=expense.user_id) }}">
+                    {{ expense.author.username }}
+                </a>
+            </dd>
 
             <dt>Expense ID</dt>
             <dd>{{ expense.id }}</dd>

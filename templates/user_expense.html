@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+{% block title %}{{ user.username }}'s expenses{% endblock %}
+
+{% block content %}
+    <p><a href="{{ url_for('home') }}">← Spending overview</a></p>
+
+    <section class="panel">
+        <h1>{{ user.username }}'s expenses</h1>
+
+        {% if expenses %}
+            <ul>
+                {% for expense in expenses %}
+                    <li>
+                        <a href="{{ url_for('expense_page', expense_id=expense.id) }}">
+                            {{ expense.note or ("Expense #" ~ expense.id) }}
+                        </a>
+                        · {{ expense.date.strftime("%Y-%m-%d") }}
+                        · ₹{{ expense.amount // 100 }}.{{ "%02d" | format(expense.amount % 100) }}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>{{ user.username }} has no expenses yet.</p>
+        {% endif %}
+    </section>
+{% endblock %}
