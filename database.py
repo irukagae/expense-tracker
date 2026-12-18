@@ -1,26 +1,19 @@
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
-DATABASE_URL = "sqlite:///./expense.db"
+DATABASE_URL = "sqlite+aiosqlite:///./expense.db"
 
-engine = create_engine(
+engine = create_async_engine(
     DATABASE_URL,
     connect_args={"check_same_thread": False},
 )
 
-@event.listens_for(engine, "connect")
-def enable_foreign_keys(connection, _):
-    # SQLite requires this setting on each new connection.
-    cursor = connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
-
-SessionLocal = sessionmaker(bind=engine, autoflush=False)
+AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 class Base(DeclarativeBase):
     pass
 
-def get_db():
+async def get_db():
     # Each request gets a session. The context manager closes it afterwards.
-    with SessionLocal() as db:
-        yield db
+    async with AsyncSessionLocal() as session:
+        yield session

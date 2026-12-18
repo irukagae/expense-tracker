@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
@@ -17,7 +19,7 @@ class Expense(Base):
     __tablename__ = "expenses"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    amount: Mapped[int]  # Stored in paise.
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))  # Stored in rupees
     category: Mapped[str] = mapped_column(String(50))
     note: Mapped[str | None] = mapped_column(String(100), nullable=True)
     date: Mapped[datetime] = mapped_column(

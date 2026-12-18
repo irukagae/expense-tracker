@@ -1,5 +1,20 @@
 from datetime import datetime
+from decimal import Decimal
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+Rupees = Annotated[
+    Decimal,
+    Field(
+        gt=0,
+        decimal_places=2,
+        le=Decimal("92233720368547758.07"),
+        description="Amount in rupees",
+    ),
+]
+
 
 class UserBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -7,13 +22,16 @@ class UserBase(BaseModel):
     username: str = Field(min_length=1, max_length=50)
     email: EmailStr = Field(max_length=100)
 
+
 class UserCreate(UserBase):
     pass
+
 
 class UserResponse(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
 
 class UserUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -28,20 +46,23 @@ class UserUpdate(BaseModel):
             raise ValueError("Username and email cannot be null")
         return value
 
+
 class ExpenseBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    amount: int = Field(gt=0, le=2**63 - 1, description="Amount in paise")
+    amount: Rupees
     category: str = Field(min_length=1, max_length=15)
     note: str | None = Field(default=None, min_length=3, max_length=100)
+
 
 class ExpenseCreate(ExpenseBase):
     user_id: int = Field(gt=0)
 
+
 class ExpenseUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    amount: int | None = Field(default=None, gt=0, le=2**63 - 1, description="Amount in paise")
+    amount: Rupees | None = Field(default=None, description="Amount in rupees")
     category: str | None = Field(default=None, min_length=1, max_length=15)
     note: str | None = Field(default=None, min_length=3, max_length=100)
 
@@ -51,6 +72,7 @@ class ExpenseUpdate(BaseModel):
         if value is None:
             raise ValueError("Amount and category cannot be null")
         return value
+
 
 class ExpenseResponse(ExpenseBase):
     model_config = ConfigDict(from_attributes=True)
