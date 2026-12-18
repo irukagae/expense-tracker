@@ -33,7 +33,7 @@
                                 </td>
                                 <td>{{ expense.date.strftime("%Y-%m-%d") }}</td>
                                 <td>{{ expense.category | title }}</td>
-                                <td class="money">₹{{ expense.amount // 100 }}.{{ "%02d" | format(expense.amount % 100) }}</td>
+                                <td class="money">₹{{ "%.2f" | format(expense.amount) }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

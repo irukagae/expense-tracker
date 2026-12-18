@@ -15,7 +15,7 @@
                             {{ expense.note or ("Expense #" ~ expense.id) }}
                         </a>
                         · {{ expense.date.strftime("%Y-%m-%d") }}
-                        · ₹{{ expense.amount // 100 }}.{{ "%02d" | format(expense.amount % 100) }}
+                        · ₹{{ "%.2f" | format(expense.amount) }}
                     </li>
                 {% endfor %}
             </ul>
