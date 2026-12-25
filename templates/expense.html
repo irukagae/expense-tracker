@@ -6,6 +6,7 @@
 
     <article class="panel">
         <h1>{{ expense.note or ("Expense #" ~ expense.id) }}</h1>
+
         <dl>
             <dt>Amount</dt>
             <dd>₹{{ "%.2f" | format(expense.amount) }}</dd>
@@ -26,5 +27,21 @@
             <dt>Expense ID</dt>
             <dd>{{ expense.id }}</dd>
         </dl>
+
+        <div class="actions">
+            <button type="button" id="edit-expense"
+                    data-url="{{ url_for('update_expense_partial', expense_id=expense.id) }}"
+                    data-amount="{{ expense.amount }}"
+                    data-category="{{ expense.category }}"
+                    data-note="{{ expense.note or '' }}">
+                Edit expense
+            </button>
+
+            <button type="button" id="delete-expense"
+                    data-url="{{ url_for('delete_expense', expense_id=expense.id) }}"
+                    data-label="{{ expense.note or ('Expense #' ~ expense.id) }}">
+                Delete expense
+            </button>
+        </div>
     </article>
 {% endblock %}

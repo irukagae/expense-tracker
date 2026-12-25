@@ -9,6 +9,7 @@ from fastapi.exception_handlers import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -32,6 +33,12 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(lifespan=lifespan, title="Expense Tracker")
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).parent / "static"),
+    name="static",
+)
+
 
 # API routers
 
@@ -39,7 +46,7 @@ app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(expenses.router, prefix="/api/expenses", tags=["expenses"])
 
 
-# Keep the original JSON URLs working using the same expense handlers.
+# Original JSON URLs
 
 app.add_api_route(
     "/expenses",
@@ -64,12 +71,10 @@ app.add_api_route(
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
 async def home(request: Request, db: DbSession):
-    expense_list = await fetch_expenses(db)
-
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"expenses": expense_list},
+        context={"expenses": await fetch_expenses(db)},
     )
 
 
@@ -80,12 +85,10 @@ async def home(request: Request, db: DbSession):
     name="expense_page",
 )
 async def expense_page(request: Request, expense_id: PositiveId, db: DbSession):
-    expense = await find_expense(db, expense_id)
-
     return templates.TemplateResponse(
         request=request,
         name="expense.html",
-        context={"expense": expense},
+        context={"expense": await find_expense(db, expense_id)},
     )
 
 
@@ -110,12 +113,10 @@ async def expense_shortcut(
 )
 async def user_expenses_page(request: Request, user_id: PositiveId, db: DbSession):
     user = await find_user(db, user_id)
-    expense_list = await fetch_expenses(db, user_id=user.id)
-
     return templates.TemplateResponse(
         request=request,
         name="user_expenses.html",
-        context={"user": user, "expenses": expense_list},
+        context={"user": user, "expenses": await fetch_expenses(db, user_id=user.id)},
     )
 
 
@@ -148,9 +149,6 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return templates.TemplateResponse(
         request=request,
         name="error.html",
-        context={
-            "status_code": 422,
-            "message": "Enter a valid positive integer ID.",
-        },
+        context={"status_code": 422, "message": "Enter a valid positive integer ID."},
         status_code=422,
     )

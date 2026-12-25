@@ -20,25 +20,60 @@
     <style>
         :root {
             color-scheme: light;
-            --bg: #f6f5ef; --card: #fffefa; --ink: #182d28;
-            --muted: #526760; --line: #ccd7cf; --link: #12634b;
+            --bg: #f6f5ef;
+            --card: #fffefa;
+            --ink: #182d28;
+            --muted: #526760;
+            --line: #ccd7cf;
+            --link: #12634b;
+            --error: #a32424;
         }
+
         :root[data-theme="dark"] {
             color-scheme: dark;
-            --bg: #121c19; --card: #1c2925; --ink: #e5efe9;
-            --muted: #aec2b9; --line: #3b5047; --link: #8bd8b6;
+            --bg: #121c19;
+            --card: #1c2925;
+            --ink: #e5efe9;
+            --muted: #aec2b9;
+            --line: #3b5047;
+            --link: #8bd8b6;
+            --error: #ffaaaa;
         }
+
         * { box-sizing: border-box; }
-        body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+
+        body {
+            margin: 0;
+            font: 1rem/1.6 system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+        }
+
         a { color: var(--link); text-underline-offset: .2em; }
-        button { font: inherit; padding: .35rem .7rem; }
+        button, input { font: inherit; }
+        button { padding: .35rem .75rem; cursor: pointer; }
+        button:disabled { cursor: default; }
         header { background: #164e43; color: white; padding: 1rem 0; }
         header a { color: inherit; font-weight: bold; text-decoration: none; }
+
         .container { width: min(72rem, calc(100% - 2rem)); margin-inline: auto; }
-        .shell { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2rem; padding-block: 2rem; }
+        .shell {
+            display: grid;
+            grid-template-columns: 11rem minmax(0, 1fr);
+            gap: 2rem;
+            padding-block: 2rem;
+        }
         aside { border-right: 1px solid var(--line); padding-right: 1rem; }
-        nav { display: grid; gap: .7rem; margin-bottom: 1rem; }
-        .panel { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+        nav, .sidebar-actions { display: grid; gap: .7rem; margin-bottom: 1rem; }
+
+        .panel, dialog {
+            color: var(--ink);
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: .75rem;
+            padding: 1.25rem;
+        }
+        .panel { margin-bottom: 1rem; }
         h1, h2 { line-height: 1.2; margin-top: 0; }
         h2 { font-size: 1.2rem; }
         .table-wrap { overflow-x: auto; }
@@ -47,10 +82,24 @@
         .money { text-align: right; white-space: nowrap; }
         dt, .muted { color: var(--muted); }
         dd { margin: 0 0 .8rem; }
+
+        dialog { width: min(27rem, calc(100% - 2rem)); }
+        dialog::backdrop { background: rgb(0 0 0 / .55); }
+        .field { display: grid; gap: .2rem; margin-bottom: .8rem; }
+        .field[hidden] { display: none; }
+        input { width: 100%; padding: .45rem; }
+        .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+        .form-error { color: var(--error); }
+        .form-error:empty { display: none; }
+
         @media (max-width: 640px) {
             .shell { grid-template-columns: 1fr; gap: 1rem; }
-            aside { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
-            nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+            aside {
+                border-right: 0;
+                border-bottom: 1px solid var(--line);
+                padding-bottom: 1rem;
+            }
+            nav, .sidebar-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
         }
     </style>
 
@@ -71,15 +120,70 @@
                 <a href="{{ url_for('home') }}#account">Account</a>
                 <a href="{{ url_for('swagger_ui_html') }}">API docs</a>
             </nav>
-            <button type="button" id="theme-toggle" aria-pressed="false">Dark mode</button>
+
+            <div class="sidebar-actions">
+                <button type="button" id="add-expense">Add expense</button>
+                <button type="button" id="theme-toggle" aria-pressed="false">Dark mode</button>
+            </div>
         </aside>
 
         <main>{% block content %}{% endblock %}</main>
     </div>
 
+    <!-- Create and edit share the amount, category, and note fields. -->
+    <dialog id="expense-dialog" aria-labelledby="expense-dialog-title">
+        <form id="expense-form"
+              data-create-url="{{ url_for('create_expense') }}"
+              data-home-url="{{ url_for('home') }}">
+            <h2 id="expense-dialog-title">Add expense</h2>
+
+            <label class="field" id="owner-field">
+                Existing user ID
+                <input name="user_id" type="number" min="1" step="1" required>
+            </label>
+
+            <label class="field">
+                Amount (₹)
+                <input name="amount" type="number" min="0.01" step="0.01"
+                       placeholder="150.75" required>
+            </label>
+
+            <label class="field">
+                Category
+                <input name="category" maxlength="15" required>
+            </label>
+
+            <label class="field">
+                Note (optional)
+                <input name="note" minlength="3" maxlength="100">
+            </label>
+
+            <p class="form-error" role="alert"></p>
+
+            <div class="actions">
+                <button type="submit" id="save-expense">Save expense</button>
+                <button type="button" data-cancel>Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="delete-dialog" aria-labelledby="delete-dialog-title">
+        <form id="delete-form">
+            <h2 id="delete-dialog-title">Delete expense?</h2>
+            <p id="delete-description"></p>
+            <p class="form-error" role="alert"></p>
+
+            <div class="actions">
+                <button type="button" data-cancel autofocus>Cancel</button>
+                <button type="submit">Delete expense</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
         const toggle = document.getElementById("theme-toggle");
         const root = document.documentElement;
+
         toggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
 
         toggle.addEventListener("click", () => {
@@ -90,6 +194,7 @@
         });
     </script>
 
+    <script type="module" src="{{ url_for('static', path='js/expense_forms.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

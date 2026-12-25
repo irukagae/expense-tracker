@@ -14,12 +14,7 @@ router = APIRouter()
 # Database lookup
 
 async def find_expense(db: AsyncSession, expense_id: int) -> Expense:
-    statement = (
-        select(Expense)
-        .options(joinedload(Expense.author))
-        .where(Expense.id == expense_id)
-    )
-    result = await db.execute(statement)
+    result = await db.execute(select(Expense).options(joinedload(Expense.author)).where(Expense.id == expense_id))
     expense = result.scalars().first()
 
     if expense is None:
