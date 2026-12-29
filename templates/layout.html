@@ -6,100 +6,170 @@
     <title>{% block title %}Home{% endblock %} | Expense Tracker</title>
 
     <script>
-        (() => {
-            let theme = matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark" : "light";
-            try {
-                const saved = localStorage.getItem("expense-theme");
-                if (saved === "light" || saved === "dark") theme = saved;
-            } catch {}
-            document.documentElement.dataset.theme = theme;
-        })();
+        // Start with the dark cyberpunk palette and remember a manual switch.
+        try {
+            document.documentElement.dataset.theme =
+                localStorage.getItem("expense-theme") === "light" ? "light" : "dark";
+        } catch {
+            document.documentElement.dataset.theme = "dark";
+        }
     </script>
 
     <style>
         :root {
-            color-scheme: light;
-            --bg: #f6f5ef;
-            --card: #fffefa;
-            --ink: #182d28;
-            --muted: #526760;
-            --line: #ccd7cf;
-            --link: #12634b;
-            --error: #a32424;
+            color-scheme: dark;
+            --bg: #080b17;
+            --surface: #101528;
+            --input: #090e1e;
+            --text: #edf4ff;
+            --muted: #aab8d1;
+            --cyan: #67f9ef;
+            --pink: #ff83cb;
+            --line: #33415c;
+            --grid: rgb(103 249 239 / 4%);
+            --glow: rgb(103 249 239 / 10%);
+            --button-ink: #081422;
         }
 
-        :root[data-theme="dark"] {
-            color-scheme: dark;
-            --bg: #121c19;
-            --card: #1c2925;
-            --ink: #e5efe9;
-            --muted: #aec2b9;
-            --line: #3b5047;
-            --link: #8bd8b6;
-            --error: #ffaaaa;
+        :root[data-theme="light"] {
+            color-scheme: light;
+            --bg: #eef2fa;
+            --surface: #ffffff;
+            --input: #f5f7fc;
+            --text: #151d36;
+            --muted: #495976;
+            --cyan: #006a72;
+            --pink: #a01667;
+            --line: #a4b3cb;
+            --grid: rgb(0 106 114 / 6%);
+            --glow: rgb(0 106 114 / 8%);
+            --button-ink: #ffffff;
         }
 
         * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
 
         body {
             margin: 0;
+            min-height: 100vh;
+            color: var(--text);
             font: 1rem/1.6 system-ui, sans-serif;
-            background: var(--bg);
-            color: var(--ink);
+            background-color: var(--bg);
+            background-image:
+                linear-gradient(var(--grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+            background-size: 28px 28px;
         }
 
-        a { color: var(--link); text-underline-offset: .2em; }
-        button, input { font: inherit; }
-        button { padding: .35rem .75rem; cursor: pointer; }
-        button:disabled { cursor: default; }
-        header { background: #164e43; color: white; padding: 1rem 0; }
-        header a { color: inherit; font-weight: bold; text-decoration: none; }
+        h1, h2, .brand, .money, th {
+            font-family: ui-monospace, Consolas, monospace;
+        }
 
-        .container { width: min(72rem, calc(100% - 2rem)); margin-inline: auto; }
+        h1 { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.15; }
+        h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+        a { color: var(--cyan); text-underline-offset: .22em; }
+        a:hover { color: var(--pink); }
+        .muted, dt, small { color: var(--muted); }
+        dd { margin: 0 0 .8rem; }
+
+        .container { width: min(74rem, calc(100% - 2rem)); margin-inline: auto; }
+
+        header {
+            background: var(--surface);
+            border-bottom: 2px solid var(--cyan);
+            box-shadow: 0 3px 18px var(--glow);
+        }
+
+        .header-inner, .auth-links, .actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .7rem;
+        }
+
+        .header-inner { min-height: 4.5rem; padding-block: .7rem; }
+        #auth-nav { margin-left: auto; }
+        .brand { color: var(--text); text-decoration: none; font-weight: 800; }
+        .brand::before { content: "// "; color: var(--pink); }
+
+        button, .nav-button {
+            display: inline-block;
+            padding: .45rem .85rem;
+            color: var(--cyan);
+            background: var(--surface);
+            border: 1px solid var(--cyan);
+            border-radius: .2rem;
+            font: inherit;
+            line-height: 1.4;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button:hover, .nav-button:hover { color: var(--pink); border-color: var(--pink); }
+        button:disabled { opacity: .6; cursor: wait; }
+        .primary, button[type="submit"] {
+            background: var(--cyan);
+            color: var(--button-ink);
+            font-weight: 650;
+        }
+        .primary:hover, button[type="submit"]:hover {
+            background: var(--pink);
+            color: var(--button-ink);
+        }
+
+        :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
+
         .shell {
             display: grid;
             grid-template-columns: 11rem minmax(0, 1fr);
             gap: 2rem;
             padding-block: 2rem;
         }
+
         aside { border-right: 1px solid var(--line); padding-right: 1rem; }
-        nav, .sidebar-actions { display: grid; gap: .7rem; margin-bottom: 1rem; }
+        aside nav, .sidebar-actions { display: grid; gap: .7rem; margin-bottom: 1.2rem; }
 
         .panel, dialog {
-            color: var(--ink);
-            background: var(--card);
+            background: var(--surface);
+            color: var(--text);
             border: 1px solid var(--line);
-            border-radius: .75rem;
+            border-top: 2px solid var(--pink);
+            border-radius: .3rem;
             padding: 1.25rem;
+            box-shadow: 4px 4px 0 var(--glow);
         }
+
         .panel { margin-bottom: 1rem; }
-        h1, h2 { line-height: 1.2; margin-top: 0; }
-        h2 { font-size: 1.2rem; }
+        .panel > :last-child { margin-bottom: 0; }
+        .auth-panel { max-width: 30rem; }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; }
-        td, th { text-align: left; padding: .6rem; border-bottom: 1px solid var(--line); }
-        .money { text-align: right; white-space: nowrap; }
-        dt, .muted { color: var(--muted); }
-        dd { margin: 0 0 .8rem; }
+        th, td { padding: .7rem .55rem; text-align: left; border-bottom: 1px solid var(--line); }
+        th { color: var(--muted); font-size: .9rem; }
+        .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-        dialog { width: min(27rem, calc(100% - 2rem)); }
-        dialog::backdrop { background: rgb(0 0 0 / .55); }
-        .field { display: grid; gap: .2rem; margin-bottom: .8rem; }
-        .field[hidden] { display: none; }
-        input { width: 100%; padding: .45rem; }
-        .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-        .form-error { color: var(--error); }
+        dialog { width: min(28rem, calc(100% - 2rem)); }
+        dialog::backdrop { background: rgb(4 6 17 / 78%); }
+        .field { display: grid; gap: .3rem; margin-bottom: 1rem; }
+        input {
+            width: 100%;
+            padding: .55rem .65rem;
+            font: inherit;
+            color: var(--text);
+            background: var(--input);
+            border: 1px solid var(--line);
+            border-radius: .2rem;
+        }
+
+        .form-error { color: var(--pink); }
         .form-error:empty { display: none; }
 
         @media (max-width: 640px) {
-            .shell { grid-template-columns: 1fr; gap: 1rem; }
-            aside {
-                border-right: 0;
-                border-bottom: 1px solid var(--line);
-                padding-bottom: 1rem;
-            }
-            nav, .sidebar-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+            .shell { grid-template-columns: 1fr; gap: 1rem; padding-block: 1.25rem; }
+            aside { border-right: 0; border-bottom: 1px solid var(--line); padding-right: 0; }
+            aside nav, .sidebar-actions { display: flex; flex-wrap: wrap; }
+            .header-inner { gap: .5rem; }
+            .auth-links { justify-content: flex-end; gap: .4rem; }
         }
     </style>
 
@@ -107,8 +177,25 @@
 </head>
 <body>
     <header>
-        <div class="container">
-            <a href="{{ url_for('home') }}">Expense Tracker</a>
+        <div class="container header-inner">
+            <a class="brand" href="{{ url_for('home') }}">Expense Tracker</a>
+
+            <nav id="auth-nav" aria-label="Account"
+                 data-home-url="{{ url_for('home') }}"
+                 data-login-url="{{ url_for('login_page') }}"
+                 data-token-url="{{ url_for('login_for_access_token') }}"
+                 data-me-url="{{ url_for('get_current_user') }}">
+
+                <div id="guest-links" class="auth-links">
+                    <a class="nav-button" href="{{ url_for('login_page') }}">Login</a>
+                    <a class="nav-button primary" href="{{ url_for('register_page') }}">Create account</a>
+                </div>
+
+                <div id="signed-in-links" class="auth-links" hidden>
+                    <span id="signed-in-name"></span>
+                    <button type="button" id="logout-button">Sign out</button>
+                </div>
+            </nav>
         </div>
     </header>
 
@@ -117,7 +204,6 @@
             <nav aria-label="Main navigation">
                 <a href="{{ url_for('home') }}">Overview</a>
                 <a href="{{ url_for('home') }}#recent">Recent expenses</a>
-                <a href="{{ url_for('home') }}#account">Account</a>
                 <a href="{{ url_for('swagger_ui_html') }}">API docs</a>
             </nav>
 
@@ -130,7 +216,6 @@
         <main>{% block content %}{% endblock %}</main>
     </div>
 
-    <!-- Create and edit share the amount, category, and note fields. -->
     <dialog id="expense-dialog" aria-labelledby="expense-dialog-title">
         <form id="expense-form"
               data-create-url="{{ url_for('create_expense') }}"
@@ -181,8 +266,8 @@
     </dialog>
 
     <script>
-        const toggle = document.getElementById("theme-toggle");
         const root = document.documentElement;
+        const toggle = document.getElementById("theme-toggle");
 
         toggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
 
@@ -194,6 +279,7 @@
         });
     </script>
 
+    <script type="module" src="{{ url_for('static', path='js/auth.js') }}"></script>
     <script type="module" src="{{ url_for('static', path='js/expense_forms.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

@@ -6,6 +6,7 @@
 
     <section id="recent" class="panel">
         <h2>Recent expenses</h2>
+
         {% if expenses %}
             <div class="table-wrap">
                 <table>
@@ -40,16 +41,7 @@
                 </table>
             </div>
         {% else %}
-            <p>No expenses yet. Create a user and add their first expense in
-                <a href="{{ url_for('swagger_ui_html') }}">API docs</a>.
-            </p>
+            <p class="muted">No expenses yet. Select <strong>Add expense</strong> to record your first one.</p>
         {% endif %}
-    </section>
-
-    <section id="account" class="panel">
-        <h2>Your account</h2>
-        <p class="muted">Sign-in and registration are coming soon.</p>
-        <button type="button" disabled>Sign in</button>
-        <button type="button" disabled>Create account</button>
     </section>
 {% endblock %}

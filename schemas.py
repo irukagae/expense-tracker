@@ -24,13 +24,17 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    pass
+    password: str = Field(min_length=8)
 
 
-class UserResponse(UserBase):
+class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    username: str
+
+class UserPrivate(UserPublic):
+    email: EmailStr
 
 
 class UserUpdate(BaseModel):
@@ -45,6 +49,10 @@ class UserUpdate(BaseModel):
         if value is None:
             raise ValueError("Username and email cannot be null")
         return value
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
 
 
 class ExpenseBase(BaseModel):
@@ -80,4 +88,4 @@ class ExpenseResponse(ExpenseBase):
     id: int
     user_id: int
     date: datetime
-    author: UserResponse
+    author: UserPublic

@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+
+{% block title %}Create account{% endblock %}
+
+{% block content %}
+    <section class="panel auth-panel">
+        <h1>Create account</h1>
+
+        <form id="register-form"
+              action="{{ url_for('create_user') }}"
+              method="post">
+
+            <label class="field">
+                Username
+                <input type="text" name="username" autocomplete="username"
+                       minlength="1" maxlength="50" required autofocus>
+            </label>
+
+            <label class="field">
+                Email
+                <input type="email" name="email" autocomplete="email"
+                       maxlength="100" required>
+            </label>
+
+            <label class="field">
+                Password
+                <input type="password" name="password" autocomplete="new-password"
+                       minlength="8" aria-describedby="password-help" required>
+                <small id="password-help" class="muted">Use at least 8 characters.</small>
+            </label>
+
+            <label class="field">
+                Confirm password
+                <input type="password" name="confirm_password"
+                       autocomplete="new-password" required>
+            </label>
+
+            <p class="form-error" role="alert"></p>
+            <button type="submit">Create account</button>
+        </form>
+
+        <p>Already registered? <a href="{{ url_for('login_page') }}">Sign in</a></p>
+    </section>
+{% endblock %}

@@ -12,6 +12,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     email: Mapped[str] = mapped_column(String(100), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200), nullable=False)
 
     expenses: Mapped[list["Expense"]] = relationship(back_populates="author", cascade="all, delete-orphan")
 
