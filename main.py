@@ -2,21 +2,24 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import (
     http_exception_handler,
     request_validation_exception_handler,
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.security import OAuth2PasswordBearer
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from auth import get_current_user
 from database import Base, engine
+from models import User
 from routers import expenses, users
-from routers.expenses import find_expense
-from routers.users import DbSession, PositiveId, fetch_expenses, find_user
+from routers.expenses import find_owned_expense
+from routers.users import DbSession, PositiveId, fetch_expenses
 from schemas import ExpenseResponse
 
 
@@ -39,14 +42,8 @@ app.mount(
     name="static",
 )
 
-
-# API routers
-
 app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(expenses.router, prefix="/api/expenses", tags=["expenses"])
-
-
-# Original JSON URLs
 
 app.add_api_route(
     "/expenses",
@@ -67,14 +64,42 @@ app.add_api_route(
 )
 
 
-# HTML pages
+# Normal browser navigation does not send the token stored in sessionStorage.
+# The first request gets an empty page. The second carries the bearer token.
+page_token = OAuth2PasswordBearer(tokenUrl="api/users/token", auto_error=False)
 
-@app.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
-async def home(request: Request, db: DbSession):
+
+async def get_page_user(
+    token: Annotated[str | None, Depends(page_token)],
+    db: DbSession,
+) -> User | None:
+    if token is None:
+        return None
+
+    return await get_current_user(token=token, db=db)
+
+
+PageUser = Annotated[User | None, Depends(get_page_user)]
+
+
+def render_private_page(request: Request, name: str, **context):
     return templates.TemplateResponse(
         request=request,
-        name="home.html",
-        context={"expenses": await fetch_expenses(db)},
+        name=name,
+        context=context,
+        headers={"Cache-Control": "private, no-store", "Vary": "Authorization"},
+    )
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
+async def home(request: Request, user: PageUser, db: DbSession):
+    if user is None:
+        return render_private_page(request, "layout.html", load_private_page=True)
+
+    return render_private_page(
+        request,
+        "home.html",
+        expenses=await fetch_expenses(db, user_id=user.id),
     )
 
 
@@ -84,12 +109,12 @@ async def home(request: Request, db: DbSession):
     include_in_schema=False,
     name="expense_page",
 )
-async def expense_page(request: Request, expense_id: PositiveId, db: DbSession):
-    return templates.TemplateResponse(
-        request=request,
-        name="expense.html",
-        context={"expense": await find_expense(db, expense_id)},
-    )
+async def expense_page(request: Request, expense_id: PositiveId, user: PageUser, db: DbSession):
+    if user is None:
+        return render_private_page(request, "layout.html", load_private_page=True)
+
+    expense = await find_owned_expense(db, expense_id, user.id)
+    return render_private_page(request, "expense.html", expense=expense)
 
 
 @app.get("/expense", include_in_schema=False, name="expense")
@@ -100,9 +125,7 @@ async def expense_shortcut(
     if expense_id is None:
         return RedirectResponse(url=request.url_for("home"))
 
-    return RedirectResponse(
-        url=request.url_for("expense_page", expense_id=expense_id)
-    )
+    return RedirectResponse(url=request.url_for("expense_page", expense_id=expense_id))
 
 
 @app.get(
@@ -111,13 +134,32 @@ async def expense_shortcut(
     include_in_schema=False,
     name="user_expenses_page",
 )
-async def user_expenses_page(request: Request, user_id: PositiveId, db: DbSession):
-    user = await find_user(db, user_id)
-    return templates.TemplateResponse(
-        request=request,
-        name="user_expenses.html",
-        context={"user": user, "expenses": await fetch_expenses(db, user_id=user.id)},
+async def user_expenses_page(
+    request: Request,
+    user_id: PositiveId,
+    user: PageUser,
+    db: DbSession,
+):
+    if user is None:
+        return render_private_page(request, "layout.html", load_private_page=True)
+
+    if user_id != user.id:
+        raise HTTPException(status_code=403, detail="You can only view your own expenses.")
+
+    return render_private_page(
+        request,
+        "user_expenses.html",
+        user=user,
+        expenses=await fetch_expenses(db, user_id=user.id),
     )
+
+
+@app.get("/account", response_class=HTMLResponse, include_in_schema=False)
+async def account_page(request: Request, user: PageUser):
+    if user is None:
+        return render_private_page(request, "layout.html", load_private_page=True)
+
+    return render_private_page(request, "account.html", user=user)
 
 
 @app.get("/login", include_in_schema=False)
@@ -129,8 +171,6 @@ async def login_page(request: Request):
 async def register_page(request: Request):
     return templates.TemplateResponse(request, "register.html", {"title": "Register"})
 
-
-# Error handling
 
 def is_api_request(request: Request) -> bool:
     first_segment = request.url.path.strip("/").split("/", 1)[0]
@@ -147,7 +187,7 @@ async def handle_http_error(request: Request, exc: StarletteHTTPException):
         name="error.html",
         context={"status_code": exc.status_code, "message": exc.detail},
         status_code=exc.status_code,
-        headers=exc.headers,
+        headers={"Cache-Control": "no-store", **(exc.headers or {})},
     )
 
 

@@ -3,7 +3,6 @@ import { apiRequest } from "./api.js";
 const expenseDialog = document.getElementById("expense-dialog");
 const expenseForm = document.getElementById("expense-form");
 const expenseTitle = document.getElementById("expense-dialog-title");
-const ownerField = document.getElementById("owner-field");
 
 const deleteDialog = document.getElementById("delete-dialog");
 const deleteForm = document.getElementById("delete-form");
@@ -11,13 +10,12 @@ const deleteForm = document.getElementById("delete-form");
 const editButton = document.getElementById("edit-expense");
 const deleteButton = document.getElementById("delete-expense");
 
+document.getElementById("add-expense").hidden = false;
+
 function openExpenseForm(editing) {
     expenseForm.reset();
     expenseForm.querySelector(".form-error").textContent = "";
     expenseTitle.textContent = editing ? "Edit expense" : "Add expense";
-
-    ownerField.hidden = editing;
-    expenseForm.elements.user_id.disabled = editing;
 
     if (editing) {
         expenseForm.dataset.editUrl = editButton.dataset.url;
@@ -50,7 +48,6 @@ for (const button of document.querySelectorAll("[data-cancel]")) {
     button.addEventListener("click", () => button.closest("dialog").close());
 }
 
-// Keep the dialog open while its request is in progress.
 for (const dialog of [expenseDialog, deleteDialog]) {
     dialog.addEventListener("cancel", (event) => {
         if (dialog.querySelector("form").getAttribute("aria-busy") === "true") {
@@ -64,17 +61,17 @@ function handleSubmit(form, submit) {
         event.preventDefault();
         if (form.getAttribute("aria-busy") === "true") return;
 
-        const errorMessage = form.querySelector(".form-error");
+        const errorBox = form.querySelector(".form-error");
         const buttons = form.querySelectorAll("button");
 
-        errorMessage.textContent = "";
+        errorBox.textContent = "";
         form.setAttribute("aria-busy", "true");
         for (const button of buttons) button.disabled = true;
 
         try {
             await submit();
         } catch (error) {
-            errorMessage.textContent = error.message;
+            errorBox.textContent = error.message;
         } finally {
             form.removeAttribute("aria-busy");
             for (const button of buttons) button.disabled = false;
@@ -97,8 +94,6 @@ handleSubmit(expenseForm, async () => {
         return;
     }
 
-    // A decimal string preserves the exact integer ID that the user typed.
-    data.user_id = fields.user_id.value;
     await apiRequest(expenseForm.dataset.createUrl, "POST", data);
     expenseDialog.close();
     window.location.assign(expenseForm.dataset.homeUrl);

@@ -3,18 +3,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from auth import CurrentUser
 from models import Expense
-from routers.users import DbSession, PositiveId, fetch_expenses, find_user
+from routers.users import DbSession, PositiveId, fetch_expenses
 from schemas import ExpenseCreate, ExpenseResponse, ExpenseUpdate
 
 
 router = APIRouter()
 
 
-# Database lookup
+# Database lookups
 
 async def find_expense(db: AsyncSession, expense_id: int) -> Expense:
-    result = await db.execute(select(Expense).options(joinedload(Expense.author)).where(Expense.id == expense_id))
+    statement = (
+        select(Expense)
+        .options(joinedload(Expense.author))
+        .where(Expense.id == expense_id)
+    )
+    result = await db.execute(statement)
     expense = result.scalars().first()
 
     if expense is None:
@@ -26,23 +32,31 @@ async def find_expense(db: AsyncSession, expense_id: int) -> Expense:
     return expense
 
 
+async def find_owned_expense(
+    db: AsyncSession,
+    expense_id: int,
+    user_id: int,
+) -> Expense:
+    expense = await find_expense(db, expense_id)
+
+    if expense.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to access this expense",
+        )
+
+    return expense
+
+
 # Expense API
 
 @router.post("", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
-async def create_expense(data: ExpenseCreate, db: DbSession):
-    if data.user_id > 2**63 - 1:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found",
-        )
-
-    owner = await find_user(db, data.user_id)
-
+async def create_expense(data: ExpenseCreate, current_user: CurrentUser, db: DbSession):
     expense = Expense(
         amount=data.amount,
         category=data.category,
         note=data.note,
-        author=owner,
+        author=current_user,
     )
 
     db.add(expense)
@@ -51,31 +65,23 @@ async def create_expense(data: ExpenseCreate, db: DbSession):
 
 
 @router.get("", response_model=list[ExpenseResponse])
-async def list_expenses(db: DbSession):
-    return await fetch_expenses(db)
+async def list_expenses(current_user: CurrentUser, db: DbSession):
+    return await fetch_expenses(db, user_id=current_user.id)
 
 
 @router.get("/{expense_id}", response_model=ExpenseResponse)
-async def get_expense(expense_id: PositiveId, db: DbSession):
-    return await find_expense(db, expense_id)
+async def get_expense(expense_id: PositiveId, current_user: CurrentUser, db: DbSession):
+    return await find_owned_expense(db, expense_id, current_user.id)
 
 
 @router.put("/{expense_id}", response_model=ExpenseResponse)
 async def update_expense_full(
     expense_id: PositiveId,
+    current_user: CurrentUser,
     expense_data: ExpenseCreate,
     db: DbSession,
 ):
-    expense = await find_expense(db, expense_id)
-
-    if expense_data.user_id != expense.user_id:
-        if expense_data.user_id > 2**63 - 1:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found",
-            )
-
-        expense.author = await find_user(db, expense_data.user_id)
+    expense = await find_owned_expense(db, expense_id, current_user.id)
 
     expense.amount = expense_data.amount
     expense.category = expense_data.category
@@ -88,10 +94,11 @@ async def update_expense_full(
 @router.patch("/{expense_id}", response_model=ExpenseResponse)
 async def update_expense_partial(
     expense_id: PositiveId,
+    current_user: CurrentUser,
     expense_data: ExpenseUpdate,
     db: DbSession,
 ):
-    expense = await find_expense(db, expense_id)
+    expense = await find_owned_expense(db, expense_id, current_user.id)
 
     update_data = expense_data.model_dump(exclude_unset=True)
     for field, value in update_data.items():
@@ -102,7 +109,12 @@ async def update_expense_partial(
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_expense(expense_id: PositiveId, db: DbSession):
-    expense = await find_expense(db, expense_id)
+async def delete_expense(
+    expense_id: PositiveId,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    expense = await find_owned_expense(db, expense_id, current_user.id)
+
     await db.delete(expense)
     await db.commit()

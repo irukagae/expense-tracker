@@ -1,15 +1,20 @@
 export async function apiRequest(url, method, data) {
-    const options = {
-        method,
-        headers: { Accept: "application/json" },
-    };
+    const target = new URL(url, window.location.href);
+    const headers = { Accept: "application/json" };
+    const token = sessionStorage.getItem("expense_tracker_access_token");
+
+    if (token && target.origin === window.location.origin) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    const options = { method, headers };
 
     if (data !== undefined) {
-        options.headers["Content-Type"] = "application/json";
+        headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(data);
     }
 
-    const response = await fetch(url, options);
+    const response = await fetch(target, options);
 
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));

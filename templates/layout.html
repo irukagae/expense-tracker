@@ -6,7 +6,6 @@
     <title>{% block title %}Home{% endblock %} | Expense Tracker</title>
 
     <script>
-        // Start with the dark cyberpunk palette and remember a manual switch.
         try {
             document.documentElement.dataset.theme =
                 localStorage.getItem("expense-theme") === "light" ? "light" : "dark";
@@ -18,41 +17,23 @@
     <style>
         :root {
             color-scheme: dark;
-            --bg: #080b17;
-            --surface: #101528;
-            --input: #090e1e;
-            --text: #edf4ff;
-            --muted: #aab8d1;
-            --cyan: #67f9ef;
-            --pink: #ff83cb;
-            --line: #33415c;
-            --grid: rgb(103 249 239 / 4%);
-            --glow: rgb(103 249 239 / 10%);
-            --button-ink: #081422;
+            --bg: #080b17; --surface: #101528; --input: #090e1e;
+            --text: #edf4ff; --muted: #aab8d1; --cyan: #67f9ef;
+            --pink: #ff83cb; --line: #33415c; --button-ink: #081422;
+            --grid: rgb(103 249 239 / 4%); --glow: rgb(103 249 239 / 10%);
         }
-
         :root[data-theme="light"] {
             color-scheme: light;
-            --bg: #eef2fa;
-            --surface: #ffffff;
-            --input: #f5f7fc;
-            --text: #151d36;
-            --muted: #495976;
-            --cyan: #006a72;
-            --pink: #a01667;
-            --line: #a4b3cb;
-            --grid: rgb(0 106 114 / 6%);
-            --glow: rgb(0 106 114 / 8%);
-            --button-ink: #ffffff;
+            --bg: #eef2fa; --surface: #fff; --input: #f5f7fc;
+            --text: #151d36; --muted: #495976; --cyan: #006a72;
+            --pink: #a01667; --line: #a4b3cb; --button-ink: #fff;
+            --grid: rgb(0 106 114 / 6%); --glow: rgb(0 106 114 / 8%);
         }
 
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
-
         body {
-            margin: 0;
-            min-height: 100vh;
-            color: var(--text);
+            margin: 0; min-height: 100vh; color: var(--text);
             font: 1rem/1.6 system-ui, sans-serif;
             background-color: var(--bg);
             background-image:
@@ -60,85 +41,55 @@
                 linear-gradient(90deg, var(--grid) 1px, transparent 1px);
             background-size: 28px 28px;
         }
-
-        h1, h2, .brand, .money, th {
-            font-family: ui-monospace, Consolas, monospace;
-        }
-
+        h1, h2, .brand, .money, th { font-family: ui-monospace, Consolas, monospace; }
         h1 { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.15; }
         h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
         a { color: var(--cyan); text-underline-offset: .22em; }
         a:hover { color: var(--pink); }
         .muted, dt, small { color: var(--muted); }
-        dd { margin: 0 0 .8rem; }
+        dd { margin: 0 0 .8rem; overflow-wrap: anywhere; }
 
         .container { width: min(74rem, calc(100% - 2rem)); margin-inline: auto; }
-
         header {
-            background: var(--surface);
-            border-bottom: 2px solid var(--cyan);
+            background: var(--surface); border-bottom: 2px solid var(--cyan);
             box-shadow: 0 3px 18px var(--glow);
         }
-
         .header-inner, .auth-links, .actions {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: .7rem;
+            display: flex; align-items: center; flex-wrap: wrap; gap: .7rem;
         }
-
         .header-inner { min-height: 4.5rem; padding-block: .7rem; }
         #auth-nav { margin-left: auto; }
         .brand { color: var(--text); text-decoration: none; font-weight: 800; }
         .brand::before { content: "// "; color: var(--pink); }
 
         button, .nav-button {
-            display: inline-block;
-            padding: .45rem .85rem;
-            color: var(--cyan);
-            background: var(--surface);
-            border: 1px solid var(--cyan);
-            border-radius: .2rem;
-            font: inherit;
-            line-height: 1.4;
-            text-decoration: none;
-            cursor: pointer;
+            display: inline-block; padding: .45rem .85rem; color: var(--cyan);
+            background: var(--surface); border: 1px solid var(--cyan);
+            border-radius: .2rem; font: inherit; line-height: 1.4;
+            text-decoration: none; cursor: pointer;
         }
-
         button:hover, .nav-button:hover { color: var(--pink); border-color: var(--pink); }
         button:disabled { opacity: .6; cursor: wait; }
         .primary, button[type="submit"] {
-            background: var(--cyan);
-            color: var(--button-ink);
-            font-weight: 650;
+            background: var(--cyan); color: var(--button-ink); font-weight: 650;
         }
         .primary:hover, button[type="submit"]:hover {
-            background: var(--pink);
-            color: var(--button-ink);
+            background: var(--pink); color: var(--button-ink);
         }
-
         :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
 
         .shell {
-            display: grid;
-            grid-template-columns: 11rem minmax(0, 1fr);
-            gap: 2rem;
-            padding-block: 2rem;
+            display: grid; grid-template-columns: 11rem minmax(0, 1fr);
+            gap: 2rem; padding-block: 2rem;
         }
-
         aside { border-right: 1px solid var(--line); padding-right: 1rem; }
         aside nav, .sidebar-actions { display: grid; gap: .7rem; margin-bottom: 1.2rem; }
 
         .panel, dialog {
-            background: var(--surface);
-            color: var(--text);
-            border: 1px solid var(--line);
-            border-top: 2px solid var(--pink);
-            border-radius: .3rem;
-            padding: 1.25rem;
-            box-shadow: 4px 4px 0 var(--glow);
+            background: var(--surface); color: var(--text);
+            border: 1px solid var(--line); border-top: 2px solid var(--pink);
+            border-radius: .3rem; padding: 1.25rem; box-shadow: 4px 4px 0 var(--glow);
         }
-
         .panel { margin-bottom: 1rem; }
         .panel > :last-child { margin-bottom: 0; }
         .auth-panel { max-width: 30rem; }
@@ -152,15 +103,9 @@
         dialog::backdrop { background: rgb(4 6 17 / 78%); }
         .field { display: grid; gap: .3rem; margin-bottom: 1rem; }
         input {
-            width: 100%;
-            padding: .55rem .65rem;
-            font: inherit;
-            color: var(--text);
-            background: var(--input);
-            border: 1px solid var(--line);
-            border-radius: .2rem;
+            width: 100%; padding: .55rem .65rem; font: inherit; color: var(--text);
+            background: var(--input); border: 1px solid var(--line); border-radius: .2rem;
         }
-
         .form-error { color: var(--pink); }
         .form-error:empty { display: none; }
 
@@ -168,7 +113,6 @@
             .shell { grid-template-columns: 1fr; gap: 1rem; padding-block: 1.25rem; }
             aside { border-right: 0; border-bottom: 1px solid var(--line); padding-right: 0; }
             aside nav, .sidebar-actions { display: flex; flex-wrap: wrap; }
-            .header-inner { gap: .5rem; }
             .auth-links { justify-content: flex-end; gap: .4rem; }
         }
     </style>
@@ -193,6 +137,7 @@
 
                 <div id="signed-in-links" class="auth-links" hidden>
                     <span id="signed-in-name"></span>
+                    <a class="nav-button" href="{{ url_for('account_page') }}">My account</a>
                     <button type="button" id="logout-button">Sign out</button>
                 </div>
             </nav>
@@ -208,12 +153,21 @@
             </nav>
 
             <div class="sidebar-actions">
-                <button type="button" id="add-expense">Add expense</button>
+                {% if load_private_page or request.url.path not in ["/login", "/register"] %}
+                    <button type="button" id="add-expense" hidden>Add expense</button>
+                {% endif %}
                 <button type="button" id="theme-toggle" aria-pressed="false">Dark mode</button>
             </div>
         </aside>
 
-        <main>{% block content %}{% endblock %}</main>
+        <main {% if load_private_page %}data-private-page{% endif %}>
+            {% block content %}
+                {% if load_private_page %}
+                    <p class="muted" role="status">Loading your account…</p>
+                    <noscript>Enable JavaScript to open your private dashboard.</noscript>
+                {% endif %}
+            {% endblock %}
+        </main>
     </div>
 
     <dialog id="expense-dialog" aria-labelledby="expense-dialog-title">
@@ -221,11 +175,6 @@
               data-create-url="{{ url_for('create_expense') }}"
               data-home-url="{{ url_for('home') }}">
             <h2 id="expense-dialog-title">Add expense</h2>
-
-            <label class="field" id="owner-field">
-                Existing user ID
-                <input name="user_id" type="number" min="1" step="1" required>
-            </label>
 
             <label class="field">
                 Amount (₹)
@@ -244,7 +193,6 @@
             </label>
 
             <p class="form-error" role="alert"></p>
-
             <div class="actions">
                 <button type="submit" id="save-expense">Save expense</button>
                 <button type="button" data-cancel>Cancel</button>
@@ -257,7 +205,6 @@
             <h2 id="delete-dialog-title">Delete expense?</h2>
             <p id="delete-description"></p>
             <p class="form-error" role="alert"></p>
-
             <div class="actions">
                 <button type="button" data-cancel autofocus>Cancel</button>
                 <button type="submit">Delete expense</button>
@@ -268,7 +215,6 @@
     <script>
         const root = document.documentElement;
         const toggle = document.getElementById("theme-toggle");
-
         toggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
 
         toggle.addEventListener("click", () => {
@@ -280,7 +226,12 @@
     </script>
 
     <script type="module" src="{{ url_for('static', path='js/auth.js') }}"></script>
-    <script type="module" src="{{ url_for('static', path='js/expense_forms.js') }}"></script>
+    {% if load_private_page %}
+        <script type="module">
+            await import("{{ url_for('static', path='js/private-page.js') }}");
+            // The forms module is loaded only after the server authorizes the page.
+        </script>
+    {% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

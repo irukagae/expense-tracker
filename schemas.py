@@ -64,7 +64,7 @@ class ExpenseBase(BaseModel):
 
 
 class ExpenseCreate(ExpenseBase):
-    user_id: int = Field(gt=0)
+    pass
 
 
 class ExpenseUpdate(BaseModel):
