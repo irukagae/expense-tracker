@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +21,10 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 PositiveId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
+PageNumber = Annotated[int, Query(ge=1, le=2**31 - 1)]
+PAGE_SIZE = 10
+
+
 # Database lookups
 
 async def find_user(db: AsyncSession, user_id: int) -> User:
@@ -35,15 +39,19 @@ async def find_user(db: AsyncSession, user_id: int) -> User:
     return user
 
 
-async def fetch_expenses(db: AsyncSession, user_id: int | None = None):
-    statement = select(Expense).options(joinedload(Expense.author))
-
-    if user_id is not None:
-        statement = statement.where(Expense.user_id == user_id)
-
-    statement = statement.order_by(Expense.date.desc(), Expense.id.desc())
-    result = await db.execute(statement)
-    return result.scalars().all()
+async def fetch_expenses(db: AsyncSession, user_id: int, page: int):
+    statement = (
+        select(Expense)
+        .options(joinedload(Expense.author))
+        .where(Expense.user_id == user_id)
+        .order_by(Expense.date.desc(), Expense.id.desc())
+        .offset((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE + 1)
+    )
+    rows = (await db.scalars(statement)).all()
+    if page > 1 and not rows:
+        raise HTTPException(status_code=404, detail="Expense page not found")
+    return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
 
 
 # User API
@@ -123,14 +131,15 @@ async def get_user(user_id: PositiveId, db: DbSession):
 
 
 @router.get("/{user_id}/expenses", response_model=list[ExpenseResponse])
-async def get_user_expenses(user_id: PositiveId, current_user: CurrentUser, db: DbSession):
+async def get_user_expenses(user_id: PositiveId, current_user: CurrentUser, db: DbSession, page: PageNumber = 1):
     if user_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to view this user's expenses",
         )
 
-    return await fetch_expenses(db, user_id=current_user.id)
+    items, _ = await fetch_expenses(db, current_user.id, page)
+    return items
 
 
 @router.patch("/{user_id}", response_model=UserPrivate)

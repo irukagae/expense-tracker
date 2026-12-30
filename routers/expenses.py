@@ -5,7 +5,7 @@ from sqlalchemy.orm import joinedload
 
 from auth import CurrentUser
 from models import Expense
-from routers.users import DbSession, PositiveId, fetch_expenses
+from routers.users import DbSession, PageNumber, PositiveId, fetch_expenses
 from schemas import ExpenseCreate, ExpenseResponse, ExpenseUpdate
 
 
@@ -65,8 +65,9 @@ async def create_expense(data: ExpenseCreate, current_user: CurrentUser, db: DbS
 
 
 @router.get("", response_model=list[ExpenseResponse])
-async def list_expenses(current_user: CurrentUser, db: DbSession):
-    return await fetch_expenses(db, user_id=current_user.id)
+async def list_expenses(current_user: CurrentUser, db: DbSession, page: PageNumber = 1):
+    items, _ = await fetch_expenses(db, current_user.id, page)
+    return items
 
 
 @router.get("/{expense_id}", response_model=ExpenseResponse)

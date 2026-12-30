@@ -19,7 +19,7 @@ from database import Base, engine
 from models import User
 from routers import expenses, users
 from routers.expenses import find_owned_expense
-from routers.users import DbSession, PositiveId, fetch_expenses
+from routers.users import DbSession, PageNumber, PositiveId, fetch_expenses
 from schemas import ExpenseResponse
 
 
@@ -92,14 +92,17 @@ def render_private_page(request: Request, name: str, **context):
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
-async def home(request: Request, user: PageUser, db: DbSession):
+async def home(request: Request, user: PageUser, db: DbSession, page: PageNumber = 1):
     if user is None:
         return render_private_page(request, "layout.html", load_private_page=True)
 
+    items, has_next = await fetch_expenses(db, user.id, page)
     return render_private_page(
         request,
         "home.html",
-        expenses=await fetch_expenses(db, user_id=user.id),
+        expenses=items,
+        page=page,
+        has_next=has_next,
     )
 
 
@@ -139,6 +142,7 @@ async def user_expenses_page(
     user_id: PositiveId,
     user: PageUser,
     db: DbSession,
+    page: PageNumber = 1,
 ):
     if user is None:
         return render_private_page(request, "layout.html", load_private_page=True)
@@ -146,11 +150,14 @@ async def user_expenses_page(
     if user_id != user.id:
         raise HTTPException(status_code=403, detail="You can only view your own expenses.")
 
+    items, has_next = await fetch_expenses(db, user.id, page)
     return render_private_page(
         request,
         "user_expenses.html",
         user=user,
-        expenses=await fetch_expenses(db, user_id=user.id),
+        expenses=items,
+        page=page,
+        has_next=has_next,
     )
 
 
@@ -199,6 +206,6 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return templates.TemplateResponse(
         request=request,
         name="error.html",
-        context={"status_code": 422, "message": "Enter a valid positive integer ID."},
+        context={"status_code": 422, "message": "Enter a valid ID or page number."},
         status_code=422,
     )
