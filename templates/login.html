@@ -10,6 +10,12 @@
             Account created. Sign in with your username and password.
         </p>
 
+        {% if request.query_params.get("reset") == "1" %}
+            <p class="muted" role="status">
+                Password updated. Sign in with your new password.
+            </p>
+        {% endif %}
+
         <form id="login-form"
               action="{{ url_for('login_for_access_token') }}"
               method="post">
@@ -30,6 +36,7 @@
             <button type="submit">Sign in</button>
         </form>
 
+        <p><a href="{{ url_for('forgot_password_page') }}">Forgot password?</a></p>
         <p>New here? <a href="{{ url_for('register_page') }}">Create an account</a></p>
     </section>
 {% endblock %}

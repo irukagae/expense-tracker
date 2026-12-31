@@ -1,26 +1,43 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from auth import CurrentUser, create_token_access, hash_password, verify_password
+from auth import (
+    CurrentUser,
+    create_token_access,
+    generate_reset_token,
+    hash_password,
+    hash_reset_token,
+    verify_password,
+)
 from config import settings
 from database import get_db
-from models import Expense, User
-from schemas import ExpenseResponse, Token, UserCreate, UserPrivate, UserPublic, UserUpdate
+from email_utils import send_password_reset_email
+from models import Expense, PasswordResetToken, User
+from schemas import (
+    ChangePasswordRequest,
+    ExpenseResponse,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    Token,
+    UserCreate,
+    UserPrivate,
+    UserPublic,
+    UserUpdate,
+)
 
 
 router = APIRouter()
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 PositiveId = Annotated[int, Path(gt=0, le=2**63 - 1)]
-
-
 PageNumber = Annotated[int, Query(ge=1, le=2**31 - 1)]
 PAGE_SIZE = 10
 
@@ -125,13 +142,94 @@ async def get_current_user(current_user: CurrentUser):
     return current_user
 
 
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    request_data: ForgotPasswordRequest,
+    background_task: BackgroundTasks,
+    db: DbSession,
+):
+    user = await db.scalar(
+        select(User).where(func.lower(User.email) == request_data.email.lower())
+    )
+    if user:
+        await db.execute(
+            sql_delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id)
+        )
+
+        token = generate_reset_token()
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=hash_reset_token(token),
+                expires_at=datetime.now(UTC) + timedelta(minutes=settings.reset_token_expire_minutes),
+            )
+        )
+        await db.commit()
+
+        background_task.add_task(
+            send_password_reset_email, to_email=user.email, username=user.username, token=token
+        )
+
+    return {"message": "If an account exists with this email, you will receive password reset instructions."}
+
+
+@router.post("/reset-password", status_code=status.HTTP_200_OK)
+async def reset_password(request_data: ResetPasswordRequest, db: DbSession):
+    # Only the request that deletes a valid token gets its user ID.
+    user_id = await db.scalar(
+        sql_delete(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == hash_reset_token(request_data.token),
+            PasswordResetToken.expires_at > datetime.now(UTC),
+        )
+        .returning(PasswordResetToken.user_id)
+    )
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+
+    user.password_hash = hash_password(request_data.new_password)
+    await db.execute(
+        sql_delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id)
+    )
+    await db.commit()
+
+    return {"message": "Password reset successful"}
+
+
+@router.patch("/me/password", status_code=status.HTTP_200_OK)
+async def change_password(
+    password_data: ChangePasswordRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    if not verify_password(password_data.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+
+    current_user.password_hash = hash_password(password_data.new_password)
+    await db.execute(
+        sql_delete(PasswordResetToken).where(PasswordResetToken.user_id == current_user.id)
+    )
+    await db.commit()
+
+    return {"message": "Password changed successfully"}
+
+
 @router.get("/{user_id}", response_model=UserPublic)
 async def get_user(user_id: PositiveId, db: DbSession):
     return await find_user(db, user_id)
 
 
 @router.get("/{user_id}/expenses", response_model=list[ExpenseResponse])
-async def get_user_expenses(user_id: PositiveId, current_user: CurrentUser, db: DbSession, page: PageNumber = 1):
+async def get_user_expenses(
+    user_id: PositiveId,
+    current_user: CurrentUser,
+    db: DbSession,
+    page: PageNumber = 1,
+):
     if user_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -174,6 +272,10 @@ async def update_user(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Email already exists",
             )
+
+        await db.execute(
+            sql_delete(PasswordResetToken).where(PasswordResetToken.user_id == current_user.id)
+        )
 
     update_data = user_update.model_dump(exclude_unset=True)
     if "email" in update_data:
